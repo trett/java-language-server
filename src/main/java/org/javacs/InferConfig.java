@@ -102,7 +102,7 @@ class InferConfig {
 
         // Bazel
         var bazelWorkspaceRoot = bazelWorkspaceRoot();
-        if (Files.exists(bazelWorkspaceRoot.resolve("WORKSPACE"))) {
+        if (BazelFiles.isRoot(bazelWorkspaceRoot)) {
             return bazelClasspath(bazelWorkspaceRoot);
         }
 
@@ -110,12 +110,7 @@ class InferConfig {
     }
 
     private Path bazelWorkspaceRoot() {
-        for (var current = workspaceRoot; current != null; current = current.getParent()) {
-            if (Files.exists(current.resolve("WORKSPACE"))) {
-                return current;
-            }
-        }
-        return workspaceRoot;
+        return BazelFiles.findRoot(workspaceRoot);
     }
 
     /** Find source .jar files in local maven repository. */
@@ -143,7 +138,7 @@ class InferConfig {
 
         // Bazel
         var bazelWorkspaceRoot = bazelWorkspaceRoot();
-        if (Files.exists(bazelWorkspaceRoot.resolve("WORKSPACE"))) {
+        if (BazelFiles.isRoot(bazelWorkspaceRoot)) {
             return bazelSourcepath(bazelWorkspaceRoot);
         }
 

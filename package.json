@@ -23,6 +23,7 @@
     ],
     "activationEvents": [
         "onLanguage:java",
+        "onLanguage:bzl",
         "onDebug"
     ],
     "main": "./out/lib/extension",
@@ -37,6 +38,24 @@
                     "Java"
                 ],
                 "configuration": "./language-configuration.json"
+            },
+            {
+                "id": "bzl",
+                "extensions": [
+                    ".bzl"
+                ],
+                "filenames": [
+                    "BUILD",
+                    "BUILD.bazel",
+                    "WORKSPACE",
+                    "WORKSPACE.bazel",
+                    "MODULE.bazel"
+                ],
+                "aliases": [
+                    "Bazel",
+                    "Starlark"
+                ],
+                "configuration": "./bazel-language-configuration.json"
             }
         ],
         "grammars": [

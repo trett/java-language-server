@@ -206,7 +206,16 @@ class JavaLanguageServer extends LanguageServer {
     }
 
     private static final String[] watchFiles = {
-        "**/*.java", "**/pom.xml", "**/BUILD", "**/javaconfig.json", "**/WORKSPACE"
+        "**/*.java",
+        "**/*.bzl",
+        "**/pom.xml",
+        "**/BUILD",
+        "**/BUILD.bazel",
+        "**/javaconfig.json",
+        "**/WORKSPACE",
+        "**/WORKSPACE.bazel",
+        "**/MODULE.bazel",
+        "**/MODULE.bazel.lock"
     };
 
     @Override
@@ -264,13 +273,15 @@ class JavaLanguageServer extends LanguageServer {
                 continue;
             }
             var name = file.getFileName().toString();
-            switch (name) {
-                case "BUILD":
-                case "pom.xml":
-                    LOG.info("Compiler needs to be re-created because " + file + " has changed");
-                    modifiedBuild = true;
+            if (name.equals("pom.xml") || BazelFiles.isConfigFile(file)) {
+                LOG.info("Compiler needs to be re-created because " + file + " has changed");
+                modifiedBuild = true;
             }
         }
+    }
+
+    boolean isBuildModified() {
+        return modifiedBuild;
     }
 
     @Override

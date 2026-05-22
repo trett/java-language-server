@@ -31,16 +31,7 @@ export async function activate(context: ExtensionContext) {
         revealOutputChannelOn: 4 // never
     }
 
-    let launcherRelativePath = platformSpecificLangServer();
-    let launcherPath = [context.extensionPath].concat(launcherRelativePath);
-    let launcher = Path.resolve(...launcherPath);
-
-    // Start the child java process
-    let serverOptions: ServerOptions = {
-        command: launcher,
-        args: [],
-        options: { cwd: context.extensionPath }
-    }
+    let serverOptions: ServerOptions = packagedServerConfig(context);
 
     if (visualVm) {
         serverOptions = visualVmConfig(context);
@@ -330,6 +321,75 @@ function platformSpecificLangServer(): string[] {
 	throw `unsupported platform: ${process.platform}`;
 }
 
+function packagedServerConfig(context: ExtensionContext): ServerOptions {
+    let launcherRelativePath = platformSpecificLangServer();
+    let launcherPath = [context.extensionPath].concat(launcherRelativePath);
+    let launcher = Path.resolve(...launcherPath);
+
+    if (hasBundledJava(context.extensionPath)) {
+        return {
+            command: launcher,
+            args: [],
+            options: { cwd: context.extensionPath }
+        };
+    }
+
+    let javaExecutablePath = findJavaExecutable('java');
+    if (javaExecutablePath == null) {
+        throw new Error("Couldn't locate java in $JAVA_HOME or $PATH");
+    }
+
+    return {
+        command: javaExecutablePath,
+        args: packagedServerArgs(context),
+        options: { cwd: context.extensionPath }
+    };
+}
+
+function hasBundledJava(extensionPath: string): boolean {
+    return FS.existsSync(Path.resolve(extensionPath, ...bundledJavaRelativePath()));
+}
+
+function bundledJavaRelativePath(): string[] {
+    switch (process.platform) {
+        case 'win32':
+            return ['dist', 'windows', 'bin', 'java.exe'];
+
+        case 'darwin':
+            return ['dist', 'mac', 'bin', 'java'];
+
+        case 'linux':
+            return ['dist', 'linux', 'bin', 'java'];
+    }
+
+    throw `unsupported platform: ${process.platform}`;
+}
+
+function packagedServerArgs(context: ExtensionContext): string[] {
+    const classpath = packagedServerClasspath(context);
+    return [
+        '--add-exports', 'jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED',
+        '--add-exports', 'jdk.compiler/com.sun.tools.javac.code=ALL-UNNAMED',
+        '--add-exports', 'jdk.compiler/com.sun.tools.javac.comp=ALL-UNNAMED',
+        '--add-exports', 'jdk.compiler/com.sun.tools.javac.main=ALL-UNNAMED',
+        '--add-exports', 'jdk.compiler/com.sun.tools.javac.tree=ALL-UNNAMED',
+        '--add-exports', 'jdk.compiler/com.sun.tools.javac.model=ALL-UNNAMED',
+        '--add-exports', 'jdk.compiler/com.sun.tools.javac.util=ALL-UNNAMED',
+        '--add-opens', 'jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED',
+        '-classpath', classpath,
+        'org.javacs.Main'
+    ];
+}
+
+function packagedServerClasspath(context: ExtensionContext): string {
+    const jars = [
+        'gson-2.8.9.jar',
+        'java-language-server.jar',
+        'protobuf-java-3.25.5.jar',
+    ];
+    return jars.map(jar => Path.resolve(context.extensionPath, 'dist', 'classpath', jar)).join(Path.delimiter);
+}
+
 // Alternative server options if you want to use visualvm
 function visualVmConfig(context: ExtensionContext): ServerOptions {
     let javaExecutablePath = findJavaExecutable('java');
@@ -339,14 +399,8 @@ function visualVmConfig(context: ExtensionContext): ServerOptions {
 
         throw "Gave up";
     }
-    const jars = [
-        'gson-2.8.9.jar',
-        'java-language-server.jar',
-        'protobuf-java-3.19.3.jar',
-    ];
-    const classpath = jars.map(jar => Path.resolve(context.extensionPath, "dist", "classpath", jar)).join(':');
     let args = [
-        '-cp', classpath,
+        '-cp', packagedServerClasspath(context),
         '-Xverify:none', // helps VisualVM avoid 'error 62'
         '-Xdebug',
         // '-agentlib:jdwp=transport=dt_socket,server=y,suspend=y,address=*:5005',
